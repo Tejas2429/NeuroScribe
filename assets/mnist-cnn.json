@@ -1,0 +1,54 @@
+{
+  "config": {
+    "model": "cnn",
+    "dataset": "mnist",
+    "epochs": 5,
+    "learning_rate": 0.001,
+    "seed": 42,
+    "train_limit": 59000,
+    "augmentation": true,
+    "drawing_preprocess": "center_mass_v1"
+  },
+  "metrics": {
+    "val_accuracy": 0.989,
+    "test_accuracy": 0.9879,
+    "test_macro_f1": 0.9878085176457148,
+    "train_samples": 59000,
+    "validation_samples": 1000,
+    "test_samples": 10000,
+    "best_epoch": 5
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.4155256312297562,
+      "val_loss": 0.10648709535598755,
+      "val_accuracy": 0.97
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.1561085651324967,
+      "val_loss": 0.08320283144712448,
+      "val_accuracy": 0.975
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.12538402446043692,
+      "val_loss": 0.06638554483652115,
+      "val_accuracy": 0.982
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.10663367115188453,
+      "val_loss": 0.054564401507377625,
+      "val_accuracy": 0.985
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.09250004581677712,
+      "val_loss": 0.05435630679130554,
+      "val_accuracy": 0.989
+    }
+  ],
+  "description": "CNN trained locally on MNIST with 59000 training images, 1000 validation images and the official 10000-image test split."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "neuralLabMNIST01",
+  "name": "NeuroScribe - Compare MNIST Models",
+  "nodes": [
+    {"parameters": {}, "id": "14f57ac4-00ae-4218-a535-89d487b7bc01", "name": "Start comparison", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0,0]},
+    {"parameters": {"method":"POST", "url":"http://host.docker.internal:8000/comparisons", "sendBody":true, "specifyBody":"json", "jsonBody":"{\"epochs\":1,\"train_limit\":6000,\"learning_rate\":0.001,\"seed\":42}", "options":{}}, "id":"41d706b6-c0da-48a5-b054-9340b3e3ec02", "name":"Queue MNIST comparison", "type":"n8n-nodes-base.httpRequest", "typeVersion":4.2, "position":[240,0]},
+    {"parameters": {"url":"=http://host.docker.internal:8000/comparisons/{{ $json.id }}/monitor?timeout=300", "options":{"timeout":310000}}, "id":"a6baa397-0543-4de6-96ad-b8f658bf0c03", "name":"Wait for comparison report", "type":"n8n-nodes-base.httpRequest", "typeVersion":4.2, "position":[500,0]}
+  ],
+  "connections": {
+    "Start comparison":{"main":[[{"node":"Queue MNIST comparison","type":"main","index":0}]]},
+    "Queue MNIST comparison":{"main":[[{"node":"Wait for comparison report","type":"main","index":0}]]}
+  },
+  "settings":{"executionOrder":"v1"},
+  "pinData":{}
+}

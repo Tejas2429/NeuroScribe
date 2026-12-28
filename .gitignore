@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+n8n-runtime/
+n8n-data/
+data/
+npm-install.log
+n8n-workflow-backup.json

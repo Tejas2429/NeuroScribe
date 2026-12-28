@@ -1,0 +1,46 @@
+{
+  "name": "NeuroScribe - Train CNN",
+  "id": "KVcUR9XLI1foqZ7F",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "5e2a2ff0-5b03-4c50-abfd-9fef3dc72111",
+      "name": "Start experiment",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/runs",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"model\":\"cnn\",\"epochs\":10,\"learning_rate\":0.001,\"seed\":42}",
+        "options": {}
+      },
+      "id": "a9d77029-261a-4722-a201-ad6e0022533f",
+      "name": "Queue neural network training",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8000/runs/{{ $json.id }}/monitor?timeout=120",
+        "options": {"timeout": 130000}
+      },
+      "id": "032b876c-9368-4cf6-bd65-ff414168d8e8",
+      "name": "Wait for training result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 0]
+    }
+  ],
+  "connections": {
+    "Start experiment": {"main": [[{"node":"Queue neural network training","type":"main","index":0}]]},
+    "Queue neural network training": {"main": [[{"node":"Wait for training result","type":"main","index":0}]]}
+  },
+  "settings": {"executionOrder":"v1"},
+  "pinData": {}
+}

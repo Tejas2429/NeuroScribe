@@ -1,0 +1,12 @@
+{
+  "id": "neuralLabBetterMNIST",
+  "name": "NeuroScribe - Train Improved MNIST CNN",
+  "nodes": [
+    {"parameters":{},"id":"d0fd0b25-29fa-47b1-b504-914544132201","name":"Start training","type":"n8n-nodes-base.manualTrigger","typeVersion":1,"position":[0,0]},
+    {"parameters":{"method":"POST","url":"http://host.docker.internal:8000/runs","sendBody":true,"specifyBody":"json","jsonBody":"{\"dataset\":\"mnist\",\"model\":\"cnn\",\"train_limit\":59000,\"epochs\":5,\"learning_rate\":0.001,\"seed\":42,\"augmentation\":true,\"drawing_preprocess\":\"center_mass_v1\"}","options":{}},"id":"fc7b4354-c241-4649-bb00-60c93075ed02","name":"Queue augmented MNIST CNN","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[240,0]},
+    {"parameters":{"url":"=http://host.docker.internal:8000/runs/{{ $json.id }}/monitor?timeout=900","options":{"timeout":910000}},"id":"95c4c8a0-15b6-4b2c-b688-982f73cf4903","name":"Wait for training metrics","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[500,0]}
+  ],
+  "connections":{"Start training":{"main":[[{"node":"Queue augmented MNIST CNN","type":"main","index":0}]]},"Queue augmented MNIST CNN":{"main":[[{"node":"Wait for training metrics","type":"main","index":0}]]}},
+  "settings":{"executionOrder":"v1"},
+  "pinData":{}
+}

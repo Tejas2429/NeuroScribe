@@ -7,6 +7,7 @@ A local handwriting recognition and neural network experimentation lab. NeuroScr
 Open the dashboard at http://127.0.0.1:8501 and use the left navigation:
 
 - **Drawing studio:** draw a digit, see a prediction and optionally save your intended label.
+- **Text recognition:** write one English text line or upload a PNG/JPEG to recognize letters, words, names and multi-digit numbers locally.
 - **Experiments:** configure training and compare the status and metrics of previous runs.
 - **Model evaluation:** inspect learning curves, a confusion matrix, errors, labeled drawings and test images for the selected model.
 - **Reports:** start an MNIST comparison and view or download its report.
@@ -34,6 +35,20 @@ python -m pip install -r requirements.txt
 Open http://127.0.0.1:8501. The API documentation is at http://127.0.0.1:8000/docs. The startup script launches hidden API and dashboard processes and starts the n8n Docker container. Python services and the n8n editor listen only on localhost. To stop n8n, run `docker compose stop`; stop the Python processes through Task Manager when no longer needed. The script skips a port that is already in use, so check for conflicts if a different service owns a port.
 
 The first installation requires internet access for Python dependencies and, if used, the n8n image. See the official PyTorch selector for a CPU-only installation appropriate for your machine. No API keys are required. The bundled model is registered on first launch when the run database is empty. MNIST is downloaded automatically when training or detailed MNIST evaluation is first requested.
+
+### Set up local English text recognition
+
+In the activated Python environment, run `.\setup-ocr.ps1` from the project folder. This installs the optional dependencies in `requirements-ocr.txt` and downloads EasyOCR's English recognition and detection weights into `data/ocr-models`. The download is needed once; recognition then runs locally on the CPU and does not send images to an online AI service. After installing, restart the API and dashboard, then open **Text recognition**.
+
+Draw one horizontal line with clear, separated English characters, or upload a PNG/JPEG (up to 5 MB). Review and correct the output: names, cursive or overlapping handwriting can be misread. Uploaded images can contain multiple text regions; the displayed text is joined in detection order and does not guarantee original line formatting. The original MNIST digit model remains available in **Drawing studio**. OCR is a separate pretrained model and its results are not reflected in the digit model's accuracy metrics. [EasyOCR](https://github.com/JaidedAI/EasyOCR) is the OCR library and provides its English model files.
+
+Use **Expected characters** to restrict output to letters or numbers when the input contains only those characters. This can avoid some substitutions (such as `|` for a letter) but can also remove intended punctuation and does not guarantee higher accuracy. Leave it on **Mixed text** for combined letters and numbers. A small evaluation, including real handwritten words, is described in [OCR benchmark](OCR_BENCHMARK.md); it showed that cursive handwriting remains a substantial limitation.
+
+### Set up the handwriting model
+
+For the optional [Microsoft TrOCR small handwritten model](https://huggingface.co/microsoft/trocr-small-handwritten), run `./setup-handwriting.ps1` in PowerShell and restart the API and dashboard. It needs internet access once to download a roughly 246 MB checkpoint, then runs locally on CPU. Setup requires PyTorch 2.6 or newer and verifies the checkpoint SHA-256. Choose **Handwriting (TrOCR)** for one horizontal line, or **Standard text (EasyOCR)** for multiple text regions and character restrictions. The handwriting model may substitute or invent characters, especially with unfamiliar names, isolated letters or difficult writing. Review all results. The comparison in [OCR benchmark](OCR_BENCHMARK.md) is small and does not establish performance on your handwriting.
+
+For an additional single-word option, run `./setup-word-ocr.ps1` and restart the API and dashboard. This installs ONNX Runtime and downloads the roughly 13 MB [SimpleHTR word model](https://huggingface.co/PellelNitram/xournalpp-htr-simple-htr) once; it then runs locally on CPU. Select **Single handwritten word (SimpleHTR)** and draw or upload exactly one cropped word. On the small handwritten-word comparison it made fewer character-level errors than TrOCR but correctly matched fewer complete words; compare the outputs and review both. This model cannot reliably read multiple words or text lines.
 
 To use the frontend without Docker, activate the environment and run these commands in two separate terminals:
 

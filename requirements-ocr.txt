@@ -1,0 +1,3 @@
+# Optional local English text recognition. Model weights download separately.
+easyocr>=1.7.1,<1.8
+opencv-python-headless>=4.8,<4.11

@@ -81,7 +81,7 @@ recommended = max(mnist,key=lambda r:r['metrics']['val_accuracy']) if mnist else
 
 with st.sidebar:
     st.markdown('<div class="brand"><span class="brand-mark">✳</span>NeuroScribe</div><div class="brand-sub">Handwriting intelligence lab</div>',unsafe_allow_html=True)
-    page = st.radio('Explore',['Drawing studio','Experiments','Model evaluation','Reports'],label_visibility='collapsed')
+    page = st.radio('Explore',['Drawing studio','Text recognition','Experiments','Model evaluation','Reports'],label_visibility='collapsed')
     st.markdown('---')
     st.caption('ACTIVE MODEL')
     if completed:
@@ -144,6 +144,68 @@ if page=='Drawing studio':
         else:
             st.markdown('<div class="hint">Your prediction, confidence and processed image will appear here after you draw and select <b>Recognize digit</b>.</div>',unsafe_allow_html=True)
         st.caption('Saved drawings are used for evaluation only and are not added to training data.')
+
+elif page=='Text recognition':
+    def clear_text_result():
+        st.session_state.pop('ocr_result', None)
+    st.markdown('<div class="hero"><div class="eyebrow">LETTERS / WORDS / NUMBERS</div><h1>Read what you write.</h1><p>Recognize a handwritten text line or extract English text from an image using a local OCR model.</p></div>',unsafe_allow_html=True)
+    try:
+        ocr_status = request('GET','/ocr/status',timeout=5)
+    except requests.RequestException as exc:
+        st.error('Could not check the OCR service: '+str(exc)); st.stop()
+    engine = st.selectbox('Recognition model', ['Handwriting (TrOCR)', 'Single handwritten word (SimpleHTR)', 'Standard text (EasyOCR)'], help='TrOCR reads one line. SimpleHTR reads one cropped word. EasyOCR supports multiple regions in uploaded images.',on_change=clear_text_result)
+    handwriting = engine == 'Handwriting (TrOCR)'
+    word_model = engine == 'Single handwritten word (SimpleHTR)'
+    if handwriting and not ocr_status.get('handwriting_ready'):
+        st.warning('The handwriting model is not installed. Run setup-handwriting.ps1 as described in README.md.'); st.stop()
+    if word_model and not ocr_status.get('word_model_ready'):
+        st.warning('The single-word model is not installed. Run setup-word-ocr.ps1 as described in README.md.'); st.stop()
+    if not handwriting and not word_model and (not ocr_status['library_installed'] or not ocr_status['models_ready']):
+        st.warning('The standard text model is not installed. See the Text recognition setup in README.md.'); st.stop()
+    source = st.radio('Choose input',['Draw a text line','Upload an image'],horizontal=True,on_change=clear_text_result)
+    character_set = 'Mixed text' if handwriting or word_model else st.selectbox('Expected characters', ['Mixed text', 'Letters only', 'Numbers only'], help='Choose letters or numbers only if the input contains no other characters. This can reduce confusing substitutions but may also discard characters.',on_change=clear_text_result)
+    if handwriting: st.caption('Use one horizontal line per image. The handwriting model may invent or change characters; review its output carefully.')
+    if word_model: st.caption('Draw or upload exactly one cropped word. This fast model may make fewer character errors but can still misread entire words or names.')
+    st.caption('Best for clear, separated English letters and numbers. Cursive, overlapping characters and unusual handwriting may be misread.')
+    encoded = None
+    if source=='Draw a text line':
+        st.write('Write a letter, word, name or number in one horizontal line.')
+        writing = st_canvas(stroke_width=5,stroke_color='#111111',background_color='#ffffff',height=180,width=600,drawing_mode='freedraw',key='text_canvas')
+        st.caption('Use the trash icon beneath the canvas to clear it.')
+        if writing.image_data is not None:
+            buf=io.BytesIO()
+            Image.fromarray(writing.image_data.astype('uint8')).convert('RGB').save(buf,format='PNG')
+            encoded=base64.b64encode(buf.getvalue()).decode('ascii')
+    else:
+        upload=st.file_uploader('Upload a PNG or JPEG',type=['png','jpg','jpeg'],help='Images remain on this computer. Maximum file size: 5 MB.')
+        if upload is not None:
+            raw=upload.getvalue()
+            if len(raw)>5_000_000: st.warning('Choose an image under 5 MB.')
+            else:
+                encoded=base64.b64encode(raw).decode('ascii')
+                st.image(raw,caption='Image to recognize',use_column_width='auto')
+    if st.button('Recognize text  →',type='primary'):
+        st.session_state.pop('ocr_result', None)
+        if not encoded: st.warning('Draw text or select an image first.')
+        else:
+            try:
+                with st.spinner('Reading text locally on your CPU. The first request can take longer...'):
+                    result=request('POST','/ocr/recognize',json={'image_base64':encoded,'source':'canvas' if source=='Draw a text line' else 'upload','character_set':{'Mixed text':'mixed','Letters only':'letters','Numbers only':'numbers'}[character_set],'engine':'word' if word_model else ('handwriting' if handwriting else 'easyocr')},timeout=180)
+                st.session_state['ocr_result']=result
+            except requests.RequestException as exc:
+                detail=exc.response.json().get('detail','Recognition failed.') if exc.response is not None else str(exc)
+                st.error(detail)
+    result=st.session_state.get('ocr_result')
+    if result:
+        st.markdown('<div class="section-kicker">RECOGNIZED TEXT</div>',unsafe_allow_html=True)
+        if result['text']:
+            st.text_area('Review or correct the result',value=result['text'],height=100)
+            st.caption('Recognition is not guaranteed. Review spelling and names before using the result.')
+            if result['segments']:
+                with st.expander('Recognition details'):
+                    for segment in result['segments']:
+                        st.write(f"{segment['text']} · model score {segment['confidence']:.1%}")
+        else: st.warning('No text detected. Try clearer writing, a larger image, or more space around the text.')
 
 elif page=='Experiments':
     st.markdown('<div class="eyebrow">TRAIN / COMPARE / LEARN</div>',unsafe_allow_html=True)

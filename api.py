@@ -5,6 +5,7 @@ import time
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 import core
+import text_ocr
 
 pool = ThreadPoolExecutor(max_workers=1)
 
@@ -41,8 +42,30 @@ class Comparison(BaseModel):
     augmentation: bool = False
     drawing_preprocess: Literal['legacy','center_mass_v1'] = 'legacy'
 
+class TextImage(BaseModel):
+    image_base64: str = Field(max_length=7_000_000)
+    source: Literal['canvas','upload'] = 'canvas'
+    character_set: Literal['mixed','letters','numbers'] = 'mixed'
+    engine: Literal['easyocr','handwriting','word'] = 'easyocr'
+
 @app.get('/health')
 def health(): return {'status':'ok'}
+
+@app.get('/ocr/status')
+def ocr_status(): return text_ocr.model_status()
+
+@app.post('/ocr/recognize')
+def ocr_recognize(image: TextImage):
+    status = text_ocr.model_status()
+    if image.engine == 'easyocr' and (not status['library_installed'] or not status['models_ready']):
+        raise HTTPException(503,'English OCR is not installed or its model files are missing. See the README setup instructions.')
+    if image.engine == 'handwriting' and not status['handwriting_ready']:
+        raise HTTPException(503,'The handwriting model is not installed. See the README setup instructions.')
+    if image.engine == 'word' and not status.get('word_model_ready'):
+        raise HTTPException(503,'The single-word model is not installed. See the README setup instructions.')
+    try: return text_ocr.recognize(image.image_base64,image.source,image.character_set,image.engine)
+    except ValueError as exc: raise HTTPException(400,str(exc))
+    except (ImportError,RuntimeError,OSError) as exc: raise HTTPException(503,f'The local OCR model could not start: {exc}')
 
 @app.get('/runs')
 def runs(): return core.get_runs()

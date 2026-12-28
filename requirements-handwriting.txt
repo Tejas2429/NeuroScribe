@@ -1,0 +1,3 @@
+# Optional CPU handwriting recognition. Install with setup-handwriting.ps1.
+transformers>=4.45,<5
+sentencepiece>=0.2,<1

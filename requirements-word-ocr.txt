@@ -1,0 +1,2 @@
+# Optional CPU model for one cropped English handwritten word.
+onnxruntime>=1.16,<2

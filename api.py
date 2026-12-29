@@ -46,7 +46,7 @@ class TextImage(BaseModel):
     image_base64: str = Field(max_length=7_000_000)
     source: Literal['canvas','upload'] = 'canvas'
     character_set: Literal['mixed','letters','numbers'] = 'mixed'
-    engine: Literal['easyocr','handwriting','word'] = 'easyocr'
+    engine: Literal['easyocr','handwriting','word','finetuned'] = 'easyocr'
 
 @app.get('/health')
 def health(): return {'status':'ok'}
@@ -57,6 +57,8 @@ def ocr_status(): return text_ocr.model_status()
 @app.post('/ocr/recognize')
 def ocr_recognize(image: TextImage):
     status = text_ocr.model_status()
+    if image.engine=='finetuned' and not status.get('finetuned_ready'):
+        raise HTTPException(503,'The fine-tuned model has not completed training and evaluation.')
     if image.engine == 'easyocr' and (not status['library_installed'] or not status['models_ready']):
         raise HTTPException(503,'English OCR is not installed or its model files are missing. See the README setup instructions.')
     if image.engine == 'handwriting' and not status['handwriting_ready']:

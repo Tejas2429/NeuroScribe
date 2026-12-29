@@ -1,5 +1,49 @@
 # Text recognition evaluation
 
+## CPU fine-tuning: full official 600-image test
+
+The local adaptation described in [WORD_TRAINING.md](WORD_TRAINING.md) used
+2,151 training images and 249 validation images from the official 2,400-image
+training partition. Three CPU training epochs froze the encoder; epoch one
+had the lowest validation loss (2.4645 versus 2.6424 and 2.7447). Image hashes
+did not overlap across training, validation and test; training and validation
+target words were also disjoint. No test image was used for optimization.
+
+| Pipeline | Exact words / 600 | Accuracy | Character error rate |
+| --- | ---: | ---: | ---: |
+| Original TrOCR small | 123 | 20.5% | 41.01% |
+| Original TrOCR, first-word extraction | 132 | 22.0% | 40.24% |
+| SimpleHTR | 32 | 5.33% | 41.09% |
+| Fine-tuned, validation-selected single-word pipeline | 204 | 34.0% | 33.57% |
+
+The final pipeline uses four-beam search, a 24-token output cap, repeated
+trigram blocking and first-word extraction. Validation selected this output
+mode (68/249 exact; 39.15% CER) over bounded beam output alone (63/249 exact;
+84.66% CER). First-word extraction removes all text after the first whitespace
+and therefore cannot preserve phrases or multi-word names. No spelling
+dictionary or reference answers are used during inference.
+
+The initial unrestricted fine-tuned decoder had 169/600 exact matches but
+434.11% CER because of severe repeated outputs; that version is not served.
+The new option is a domain-specific pipeline improvement, not proof that the
+raw fine-tuned model is universally better.
+
+**Generalization limit:** among 51 test images whose target words did not
+occur in training, the final pipeline matched 14 (27.5%), versus 17 (33.3%)
+for original TrOCR and 19 (37.3%) for original TrOCR with first-word
+extraction. Improvements were concentrated in familiar vocabulary (190/549
+versus 106/549 for original TrOCR). The original default remains available.
+These six style groups do not establish independent writers. The prior 84
+development examples also belong to this test partition, so this is not an
+entirely untouched benchmark. No general accuracy claim is made for names,
+numbers, new vocabulary or new writers. No confidence interval was estimated.
+
+All per-image predictions, validation decoding settings, split manifests,
+training losses and image-hash audit remain in ignored local data files.
+The new checkpoint is exposed only after completed evaluation is recorded
+in `data/trocr-finetuned/evaluated.json`. Weights and datasets are not bundled
+in Git. This run used local CPU resources and no paid API or cloud account.
+
 The current EasyOCR model is much less reliable on cursive handwriting than on clean, font-rendered text. On this machine, a drawn `HI` was previously read as `H|` with the default mixed-character setting. Optional letter-only and number-only modes constrain the possible output; they do not change or retrain the model.
 
 The exact-match comparison below used `python tools/benchmark_ocr.py` and `python tools/benchmark_trocr.py` on CPU, with EasyOCR 1.7.1 and TrOCR small handwritten. The baseline uses unrestricted EasyOCR decoding. The restricted option uses EasyOCR with output restricted for the generated letter/name and number groups; the real-word group remains unrestricted. TrOCR recognizes the whole image as one line and does not use the restriction. Matches include case and punctuation. Each row is a small convenience sample, not a representative accuracy estimate.

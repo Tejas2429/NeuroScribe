@@ -153,8 +153,10 @@ elif page=='Text recognition':
         ocr_status = request('GET','/ocr/status',timeout=5)
     except requests.RequestException as exc:
         st.error('Could not check the OCR service: '+str(exc)); st.stop()
-    engine = st.selectbox('Recognition model', ['Handwriting (TrOCR)', 'Single handwritten word (SimpleHTR)', 'Standard text (EasyOCR)'], help='TrOCR reads one line. SimpleHTR reads one cropped word. EasyOCR supports multiple regions in uploaded images.',on_change=clear_text_result)
-    handwriting = engine == 'Handwriting (TrOCR)'
+    model_options=['Handwriting (TrOCR)', 'Single handwritten word (SimpleHTR)', 'Standard text (EasyOCR)']
+    if ocr_status.get('finetuned_ready'):model_options.insert(1,'Fine-tuned handwritten words')
+    engine = st.selectbox('Recognition model', model_options, help='TrOCR reads one line. SimpleHTR reads one cropped word. EasyOCR supports multiple regions in uploaded images.',on_change=clear_text_result)
+    handwriting = engine in ('Handwriting (TrOCR)','Fine-tuned handwritten words')
     word_model = engine == 'Single handwritten word (SimpleHTR)'
     if handwriting and not ocr_status.get('handwriting_ready'):
         st.warning('The handwriting model is not installed. Run setup-handwriting.ps1 as described in README.md.'); st.stop()
@@ -165,6 +167,7 @@ elif page=='Text recognition':
     source = st.radio('Choose input',['Draw a text line','Upload an image'],horizontal=True,on_change=clear_text_result)
     character_set = 'Mixed text' if handwriting or word_model else st.selectbox('Expected characters', ['Mixed text', 'Letters only', 'Numbers only'], help='Choose letters or numbers only if the input contains no other characters. This can reduce confusing substitutions but may also discard characters.',on_change=clear_text_result)
     if handwriting: st.caption('Use one horizontal line per image. The handwriting model may invent or change characters; review its output carefully.')
+    if engine=='Fine-tuned handwritten words':st.caption('One word per image. This mode may discard extra predicted words. Trained on classroom word crops; accuracy on new writers, names and numbers may differ.')
     if word_model: st.caption('Draw or upload exactly one cropped word. This fast model may make fewer character errors but can still misread entire words or names.')
     st.caption('Best for clear, separated English letters and numbers. Cursive, overlapping characters and unusual handwriting may be misread.')
     encoded = None
@@ -190,7 +193,8 @@ elif page=='Text recognition':
         else:
             try:
                 with st.spinner('Reading text locally on your CPU. The first request can take longer...'):
-                    result=request('POST','/ocr/recognize',json={'image_base64':encoded,'source':'canvas' if source=='Draw a text line' else 'upload','character_set':{'Mixed text':'mixed','Letters only':'letters','Numbers only':'numbers'}[character_set],'engine':'word' if word_model else ('handwriting' if handwriting else 'easyocr')},timeout=180)
+                    selected_engine='finetuned' if engine=='Fine-tuned handwritten words' else ('word' if word_model else ('handwriting' if handwriting else 'easyocr'))
+                    result=request('POST','/ocr/recognize',json={'image_base64':encoded,'source':'canvas' if source=='Draw a text line' else 'upload','character_set':{'Mixed text':'mixed','Letters only':'letters','Numbers only':'numbers'}[character_set],'engine':selected_engine},timeout=180)
                 st.session_state['ocr_result']=result
             except requests.RequestException as exc:
                 detail=exc.response.json().get('detail','Recognition failed.') if exc.response is not None else str(exc)

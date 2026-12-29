@@ -16,6 +16,7 @@ HANDWRITING_DIR = Path(__file__).resolve().parent / 'data' / 'trocr'
 HANDWRITING_FILES = ('config.json','preprocessor_config.json','sentencepiece.bpe.model',
                      'special_tokens_map.json','tokenizer_config.json','pytorch_model.bin')
 WORD_MODEL_DIR = Path(__file__).resolve().parent / 'data' / 'simple-htr'
+FINETUNED_DIR = Path(__file__).resolve().parent / 'data' / 'trocr-finetuned'
 _lock = threading.RLock()
 
 
@@ -27,6 +28,7 @@ def model_status():
             'handwriting_ready': all((HANDWRITING_DIR/name).is_file() for name in HANDWRITING_FILES)
                 and importlib.util.find_spec('transformers') is not None
                 and importlib.util.find_spec('sentencepiece') is not None,
+            'finetuned_ready': all((FINETUNED_DIR/name).is_file() for name in ('config.json','model.safetensors','evaluated.json')),
             'word_model_ready': all((WORD_MODEL_DIR/name).is_file() for name in ('config.json','model.onnx'))
                 and importlib.util.find_spec('onnxruntime') is not None}
 
@@ -44,6 +46,15 @@ def get_handwriting_model():
     processor = TrOCRProcessor.from_pretrained(str(HANDWRITING_DIR),use_fast=False,local_files_only=True)
     model = VisionEncoderDecoderModel.from_pretrained(str(HANDWRITING_DIR),local_files_only=True,use_safetensors=False)
     model.eval()
+    return processor,model
+
+
+@lru_cache(maxsize=1)
+def get_finetuned_model():
+    from transformers import TrOCRProcessor,VisionEncoderDecoderModel
+    processor=TrOCRProcessor.from_pretrained(str(FINETUNED_DIR),use_fast=False,local_files_only=True)
+    model=VisionEncoderDecoderModel.from_pretrained(str(FINETUNED_DIR),local_files_only=True,use_safetensors=True).eval()
+    model.generation_config.decoder_start_token_id=model.config.decoder_start_token_id
     return processor,model
 
 
@@ -114,16 +125,21 @@ def recognize(encoded, source, character_set='mixed', engine='easyocr'):
             session, charset = get_word_model()
             result = recognize_word(image,session,charset)
         return {'text':result,'segments':[],'source':source,'engine':'word'}
-    if engine == 'handwriting':
+    if engine in ('handwriting','finetuned'):
         import torch
         image = prepare_canvas(image)
         with _lock:
-            processor, model = get_handwriting_model()
+            processor, model = get_finetuned_model() if engine=='finetuned' else get_handwriting_model()
             pixels = processor(images=image,return_tensors='pt').pixel_values
+            options={'max_new_tokens':50}
+            if engine=='finetuned' and (FINETUNED_DIR/'decoding.json').is_file():
+                options=json.loads((FINETUNED_DIR/'decoding.json').read_text())['generation']
             with torch.inference_mode():
-                ids = model.generate(pixels,max_new_tokens=50)
+                ids = model.generate(pixels,**options)
             result = processor.batch_decode(ids,skip_special_tokens=True)[0].strip()
-        return {'text':result,'segments':[],'source':source,'engine':'handwriting'}
+            if engine=='finetuned' and (FINETUNED_DIR/'decoding.json').exists() and json.loads((FINETUNED_DIR/'decoding.json').read_text()).get('postprocess')=='first_word':
+                result=result.split()[0] if result.split() else ''
+        return {'text':result,'segments':[],'source':source,'engine':engine}
     if source=='canvas': image = prepare_canvas(image)
     allowlists = {'letters':'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ', 'numbers':'0123456789'}
     options = {'allowlist':allowlists[character_set]} if character_set in allowlists else {}

@@ -50,6 +50,14 @@ For the optional [Microsoft TrOCR small handwritten model](https://huggingface.c
 
 For an additional single-word option, run `./setup-word-ocr.ps1` and restart the API and dashboard. This installs ONNX Runtime and downloads the roughly 13 MB [SimpleHTR word model](https://huggingface.co/PellelNitram/xournalpp-htr-simple-htr) once; it then runs locally on CPU. Select **Single handwritten word (SimpleHTR)** and draw or upload exactly one cropped word. On the small handwritten-word comparison it made fewer character-level errors than TrOCR but correctly matched fewer complete words; compare the outputs and review both. This model cannot reliably read multiple words or text lines.
 
+For local word-model fine-tuning and a full official test-set comparison, see
+[WORD_TRAINING.md](WORD_TRAINING.md). The training script adapts a free,
+MIT-licensed TrOCR training project to CPU operation with cached encoder
+features. A completed, evaluated checkpoint can appear as **Fine-tuned
+handwritten words** in the text-recognition screen. It is intended for word
+crops and its benchmark does not establish accuracy on unfamiliar names,
+numbers, new vocabulary or new writers.
+
 To use the frontend without Docker, activate the environment and run these commands in two separate terminals:
 
 ```powershell

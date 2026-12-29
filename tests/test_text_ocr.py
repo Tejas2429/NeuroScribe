@@ -26,6 +26,14 @@ class FakeReader:
 
 
 class TextOCRTests(unittest.TestCase):
+    def test_finetuned_api_requires_completed_evaluation(self):
+        import api
+        from fastapi import HTTPException
+        with patch.object(text_ocr,'model_status',return_value={'finetuned_ready':False}):
+            with self.assertRaises(HTTPException) as caught:
+                api.ocr_recognize(api.TextImage(image_base64=image_payload(),engine='finetuned'))
+        self.assertEqual(caught.exception.status_code,503)
+
     def test_word_ctc_decoding_and_shape(self):
         class FakeSession:
             def run(self, outputs, feed):
